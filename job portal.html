@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>College Job Portal - MERN Stack</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        .pdf-optimized {
+            max-width: 100%;
+            overflow-x: hidden;
+        }
+        .no-scroll {
+            overflow: visible !important;
+            max-height: none !important;
+        }
+        @media print {
+            body { margin: 0; padding: 20px; }
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 pdf-optimized">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // Mock Data and LocalStorage Management
+        const initializeData = () => {
+            if (!localStorage.getItem('jobPortalData')) {
+                const initialData = {
+                    users: [
+                        { id: 1, email: 'admin@college.edu', password: 'admin123', role: 'admin', name: 'Admin User' },
+                        { id: 2, email: 'john@student.edu', password: 'student123', role: 'student', name: 'John Doe', skills: ['JavaScript', 'React', 'Node.js'], year: '2024' },
+                        { id: 3, email: 'sarah@student.edu', password: 'student123', role: 'student', name: 'Sarah Wilson', skills: ['Python', 'Django', 'MySQL'], year: '2024' }
+                    ],
+                    jobs: [
+                        {
+                            id: 1,
+                            title: 'Frontend Developer',
+                            company: 'Tech Solutions Inc.',
+                            location: 'New York, NY',
+                            salary: '$65,000 - $80,000',
+                            skills: ['React', 'JavaScript', 'CSS', 'HTML'],
+                            description: 'We are seeking a talented Frontend Developer to join our dynamic team. You will be responsible for developing user-facing web applications using modern frameworks.',
+                            requirements: 'Bachelor\'s degree in Computer Science, 1+ years React experience, Strong JavaScript skills',
+                            postedBy: 1,
+                            datePosted: '2024-01-15',
+                            type: 'Full-time'
+                        },
+                        {
+                            id: 2,
+                            title: 'Backend Developer',
+                            company: 'DataFlow Systems',
+                            location: 'San Francisco, CA',
+                            salary: '$70,000 - $90,000',
+                            skills: ['Node.js', 'Python', 'MongoDB', 'Express'],
+                            description: 'Join our backend team to build scalable server-side applications. You will work with databases, APIs, and cloud services.',
+                            requirements: 'Strong programming skills in Node.js or Python, Database experience, API development knowledge',
+                            postedBy: 1,
+                            datePosted: '2024-01-20',
+                            type: 'Full-time'
+                        },
+                        {
+                            id: 3,
+                            title: 'Full Stack Developer',
+                            company: 'Innovation Labs',
+                            location: 'Austin, TX',
+                            salary: '$75,000 - $95,000',
+                            skills: ['React', 'Node.js', 'MongoDB', 'Express'],
+                            description: 'We need a versatile Full Stack Developer who can work on both frontend and backend technologies to deliver complete web solutions.',
+                            requirements: 'Experience with MERN stack, Problem-solving skills, Team collaboration',
+                            postedBy: 1,
+                            datePosted: '2024-01-25',
+                            type: 'Full-time'
+                        }
+                    ],
+                    applications: [],
+                    resumes: {}
+                };
+                localStorage.setItem('jobPortalData', JSON.stringify(initialData));
+            }
+        };
+
+        const getPortalData = () => JSON.parse(localStorage.getItem('jobPortalData'));
+        const savePortalData = (data) => localStorage.setItem('jobPortalData', JSON.stringify(data));
+
+        // Authentication Hook
+        const useAuth = () => {
+            const [user, setUser] = useState(null);
+            
+            useEffect(() => {
+                const savedUser = localStorage.getItem('currentUser');
+                if (savedUser) {
+                    setUser(JSON.parse(savedUser));
+                }
+            }, []);
+
+            const login = (email, password) => {
+                const data = getPortalData();
+                const foundUser = data.users.find(u => u.email === email && u.password === password);
+                if (foundUser) {
+                    setUser(foundUser);
+                    localStorage.setItem('currentUser', JSON.stringify(foundUser));
+                    return true;
+                }
+                return false;
+            };
+
+            const logout = () => {
+                setUser(null);
+                localStorage.removeItem('currentUser');
+            };
+
+            return { user, login, logout };
+        };
+
+        // Login Component
+        const Login = ({ onLogin }) => {
+            const [email, setEmail] = useState('');
+            const [password, setPassword] = useState('');
+            const [error, setError] = useState('');
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                if (onLogin(email, password)) {
+                    setError('');
+                } else {
+                    setError('Invalid credentials');
+                }
+            };
+
+            return (
+                <div className="min-h-screen flex items-center justify-center">
+                    <div className="max-w-md w-full bg-white rounded-lg shadow-md p-8">
+                        <div className="text-center mb-8">
+                            <i className="fas fa-graduation-cap text-4xl text-blue-600 mb-4"></i>
+                            <h2 className="text-3xl font-bold text-gray-900">College Job Portal</h2>
+                            <p className="text-gray-600">Sign in to your account</p>
+                        </div>
+                        
+                        <form onSubmit={handleSubmit} className="space-y-4">
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
+                                <input
+                                    type="email"
+                                    value={email}
+                                    onChange={(e) => setEmail(e.target.value)}
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    required
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">Password</label>
+                                <input
+                                    type="password"
+                                    value={password}
+                                    onChange={(e) => setPassword(e.target.value)}
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    required
+                                />
+                            </div>
+                            {error && <p className="text-red-500 text-sm">{error}</p>}
+                            <button
+                                type="submit"
+                                className="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 transition duration-200"
+                            >
+                                Sign In
+                            </button>
+                        </form>
+                        
+                        <div className="mt-6 p-4 bg-gray-50 rounded-md">
+                            <h3 className="font-semibold text-gray-700 mb-2">Demo Credentials:</h3>
+                            <div className="text-sm text-gray-600 space-y-1">
+                                <p><strong>Admin:</strong> admin@college.edu / admin123</p>
+                                <p><strong>Student:</strong> john@student.edu / student123</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // Job Form Component for Admin
+        const JobForm = ({ onJobAdded }) => {
+            const [formData, setFormData] = useState({
+                title: '',
+                company: '',
+                location: '',
+                salary: '',
+                skills: '',
+                description: '',
+                requirements: '',
+                type: 'Full-time'
+            });
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                const data = getPortalData();
+                const newJob = {
+                    id: Date.now(),
+                    ...formData,
+                    skills: formData.skills.split(',').map(s => s.trim()),
+                    postedBy: JSON.parse(localStorage.getItem('currentUser')).id,
+                    datePosted: new Date().toISOString().split('T')[0]
+                };
+                data.jobs.push(newJob);
+                savePortalData(data);
+                onJobAdded();
+                setFormData({
+                    title: '',
+                    company: '',
+                    location: '',
+                    salary: '',
+                    skills: '',
+                    description: '',
+                    requirements: '',
+                    type: 'Full-time'
+                });
+            };
+
+            return (
+                <div className="bg-white rounded-lg shadow-md p-6">
+                    <h3 className="text-xl font-semibold mb-4">Post New Job</h3>
+                    <form onSubmit={handleSubmit} className="space-y-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">Job Title</label>
+                                <input
+                                    type="text"
+                                    value={formData.title}
+                                    onChange={(e) => setFormData({...formData, title: e.target.value})}
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    required
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">Company</label>
+                                <input
+                                    type="text"
+                                    value={formData.company}
+                                    onChange={(e) => setFormData({...formData, company: e.target.value})}
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    required
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">Location</label>
+                                <input
+                                    type="text"
+                                    value={formData.location}
+                                    onChange={(e) => setFormData({...formData, location: e.target.value})}
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    required
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">Salary Range</label>
+                                <input
+                                    type="text"
+                                    value={formData.salary}
+                                    onChange={(e) => setFormData({...formData, salary: e.target.value})}
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    placeholder="e.g., $60,000 - $80,000"
+                                    required
+                                />
+                            </div>
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">Required Skills (comma-separated)</label>
+                            <input
+                                type="text"
+                                value={formData.skills}
+                                onChange={(e) => setFormData({...formData, skills: e.target.value})}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                placeholder="e.g., JavaScript, React, Node.js"
+                                required
+                            />
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">Job Type</label>
+                            <select
+                                value={formData.type}
+                                onChange={(e) => setFormData({...formData, type: e.target.value})}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            >
+                                <option value="Full-time">Full-time</option>
+                                <option value="Part-time">Part-time</option>
+                                <option value="Internship">Internship</option>
+                                <option value="Contract">Contract</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">Job Description</label>
+                            <textarea
+                                value={formData.description}
+                                onChange={(e) => setFormData({...formData, description: e.target.value})}
+                                rows="4"
+                                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                required
+                            ></textarea>
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">Requirements</label>
+                            <textarea
+                                value={formData.requirements}
+                                onChange={(e) => setFormData({...formData, requirements: e.target.value})}
+                                rows="3"
+                                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                required
+                            ></textarea>
+                        </div>
+                        <button
+                            type="submit"
+                            className="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 transition duration-200"
+                        >
+                            <i className="fas fa-plus mr-2"></i>Post Job
+                        </button>
+                    </form>
+                </div>
+            );
+        };
+
+        // Job Card Component
+        const JobCard = ({ job, isStudent, onApply }) => {
+            const data = getPortalData();
+            const currentUser = JSON.parse(localStorage.getItem('currentUser'));
+            const hasApplied = data.applications.some(app => 
+                app.jobId === job.id && app.studentId === currentUser?.id
+            );
+
+            return (
+                <div className="bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition duration-200">
+                    <div className="flex justify-between items-start mb-4">
+                        <div>
+                            <h3 className="text-xl font-semibold text-gray-900">{job.title}</h3>
+                            <p className="text-lg text-blue-600 font-medium">{job.company}</p>
+                        </div>
+                        <span className="bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm font-medium">
+                            {job.type}
+                        </span>
+                    </div>
+                    
+                    <div className="space-y-2 mb-4">
+                        <div className="flex items-center text-gray-600">
+                            <i className="fas fa-map-marker-alt mr-2"></i>
+                            <span>{job.location}</span>
+                        </div>
+                        <div className="flex items-center text-gray-600">
+                            <i className="fas fa-dollar-sign mr-2"></i>
+                            <span>{job.salary}</span>
+                        </div>
+                        <div className="flex items-center text-gray-600">
+                            <i className="fas fa-calendar mr-2"></i>
+                            <span>Posted: {job.datePosted}</span>
+                        </div>
+                    </div>
+
+                    <div className="mb-4">
+                        <p className="text-gray-700 mb-3">{job.description}</p>
+                        <div className="mb-3">
+                            <strong className="text-gray-900">Requirements:</strong>
+                            <p className="text-gray-700 mt-1">{job.requirements}</p>
+                        </div>
+                    </div>
+
+                    <div className="mb-4">
+                        <h4 className="font-semibold text-gray-900 mb-2">Required Skills:</h4>
+                        <div className="flex flex-wrap gap-2">
+                            {job.skills.map((skill, index) => (
+                                <span key={index} className="bg-gray-100 text-gray-800 px-3 py-1 rounded-full text-sm">
+                                    {skill}
+                                </span>
+                            ))}
+                        </div>
+                    </div>
+
+                    {isStudent && (
+                        <button
+                            onClick={() => onApply(job.id)}
+                            disabled={hasApplied}
+                            className={`w-full py-2 px-4 rounded-md transition duration-200 ${
+                                hasApplied 
+                                    ? 'bg-green-100 text-green-800 cursor-not-allowed' 
+                                    : 'bg-blue-600 text-white hover:bg-blue-700'
+                            }`}
+                        >
+                            {hasApplied ? (
+                                <>
+                                    <i className="fas fa-check mr-2"></i>Applied
+                                </>
+                            ) : (
+                                <>
+                                    <i className="fas fa-paper-plane mr-2"></i>Apply Now
+                                </>
+                            )}
+                        </button>
+                    )}
+                </div>
+            );
+        };
+
+        // Job Filter Component
+        const JobFilter = ({ onFilterChange, filters }) => {
+            const data = getPortalData();
+            const allSkills = [...new Set(data.jobs.flatMap(job => job.skills))];
+            const allLocations = [...new Set(data.jobs.map(job => job.location))];
+
+            return (
+                <div className="bg-white rounded-lg shadow-md p-6 mb-6">
+                    <h3 className="text-lg font-semibold mb-4">Filter Jobs</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">Search by Title/Company</label>
+                            <input
+                                type="text"
+                                value={filters.search}
+                                onChange={(e) => onFilterChange({...filters, search: e.target.value})}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                placeholder="Enter job title or company"
+                            />
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">Filter by Skill</label>
+                            <select
+                                value={filters.skill}
+                                onChange={(e) => onFilterChange({...filters, skill: e.target.value})}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            >
+                                <option value="">All Skills</option>
+                                {allSkills.map(skill => (
+                                    <option key={skill} value={skill}>{skill}</option>
+                                ))}
+                            </select>
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">Filter by Location</label>
+                            <select
+                                value={filters.location}
+                                onChange={(e) => onFilterChange({...filters, location: e.target.value})}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            >
+                                <option value="">All Locations</option>
+                                {allLocations.map(location => (
+                                    <option key={location} value={location}>{location}</option>
+                                ))}
+                            </select>
+                        </div>
+                    </div>
+                    <div className="mt-4">
+                        <button
+                            onClick={() => onFilterChange({ search: '', skill: '', location: '' })}
+                            className="bg-gray-500 text-white px-4 py-2 rounded-md hover:bg-gray-600 transition duration-200"
+                        >
+                            <i className="fas fa-times mr-2"></i>Clear Filters
+                        </button>
+                    </div>
+                </div>
+            );
+        };
+
+        // Resume Upload Component
+        const ResumeUpload = ({ userId }) => {
+            const [resumeInfo, setResumeInfo] = useState(null);
+            const fileInputRef = useRef(null);
+
+            useEffect(() => {
+                const data = getPortalData();
+                if (data.resumes[userId]) {
+                    setResumeInfo(data.resumes[userId]);
+                }
+            }, [userId]);
+
+            const handleFileUpload = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const data = getPortalData();
+                    const resumeData = {
+                        name: file.name,
+                        size: file.size,
+                        type: file.type,
+                        uploadDate: new Date().toISOString().split('T')[0],
+                        // In a real app, you would upload the file to a server
+                        // Here we're just storing metadata
+                    };
+                    data.resumes[userId] = resumeData;
+                    savePortalData(data);
+                    setResumeInfo(resumeData);
+                }
+            };
+
+            return (
+                <div className="bg-white rounded-lg shadow-md p-6">
+                    <h3 className="text-xl font-semibold mb-4">Resume Management</h3>
+                    
+                    {resumeInfo ? (
+                        <div className="border-2 border-dashed border-green-300 rounded-lg p-6 text-center bg-green-50">
+                            <i className="fas fa-file-pdf text-4xl text-green-600 mb-4"></i>
+                            <h4 className="text-lg font-semibold text-green-800 mb-2">Resume Uploaded</h4>
+                            <p className="text-green-700 mb-1"><strong>File:</strong> {resumeInfo.name}</p>
+                            <p className="text-green-700 mb-1"><strong>Size:</strong> {(resumeInfo.size / 1024).toFixed(2)} KB</p>
+                            <p className="text-green-700 mb-4"><strong>Uploaded:</strong> {resumeInfo.uploadDate}</p>
+                            <button
+                                onClick={() => fileInputRef.current.click()}
+                                className="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition duration-200"
+                            >
+                                <i className="fas fa-upload mr-2"></i>Update Resume
+                            </button>
+                        </div>
+                    ) : (
+                        <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
+                            <i className="fas fa-cloud-upload-alt text-4xl text-gray-400 mb-4"></i>
+                            <h4 className="text-lg font-semibold text-gray-700 mb-2">Upload Your Resume</h4>
+                            <p className="text-gray-500 mb-4">Upload your resume to apply for jobs. Supported formats: PDF, DOC, DOCX</p>
+                            <button
+                                onClick={() => fileInputRef.current.click()}
+                                className="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition duration-200"
+                            >
+                                <i className="fas fa-upload mr-2"></i>Choose File
+                            </button>
+                        </div>
+                    )}
+
+                    <input
+                        type="file"
+                        ref={fileInputRef}
+                        onChange={handleFileUpload}
+                        accept=".pdf,.doc,.docx"
+                        className="hidden"
+                    />
+                </div>
+            );
+        };
+
+        // Admin Dashboard Component
+        const AdminDashboard = ({ user, onLogout }) => {
+            const [activeTab, setActiveTab] = useState('jobs');
+            const [jobs, setJobs] = useState([]);
+
+            useEffect(() => {
+                loadJobs();
+            }, []);
+
+            const loadJobs = () => {
+                const data = getPortalData();
+                setJobs(data.jobs);
+            };
+
+            const handleJobAdded = () => {
+                loadJobs();
+                setActiveTab('jobs');
+            };
+
+            const getApplicationsCount = (jobId) => {
+                const data = getPortalData();
+                return data.applications.filter(app => app.jobId === jobId).length;
+            };
+
+            return (
+                <div className="min-h-screen bg-gray-50">
+                    <header className="bg-white shadow-sm border-b">
+                        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                            <div className="flex justify-between items-center py-4">
+                                <div className="flex items-center">
+                                    <i className="fas fa-user-shield text-2xl text-blue-600 mr-3"></i>
+                                    <h1 className="text-2xl font-bold text-gray-900">Admin Dashboard</h1>
+                                </div>
+                                <div className="flex items-center space-x-4">
+                                    <span className="text-gray-700">Welcome, {user.name}</span>
+                                    <button
+                                        onClick={onLogout}
+                                        className="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 transition duration-200"
+                                    >
+                                        <i className="fas fa-sign-out-alt mr-2"></i>Logout
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </header>
+
+                    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+                        <div className="flex space-x-1 mb-8 bg-white rounded-lg p-1 shadow-sm">
+                            <button
+                                onClick={() => setActiveTab('jobs')}
+                                className={`flex-1 py-2 px-4 rounded-md transition duration-200 ${
+                                    activeTab === 'jobs' ? 'bg-blue-600 text-white' : 'text-gray-700 hover:bg-gray-100'
+                                }`}
+                            >
+                                <i className="fas fa-briefcase mr-2"></i>Manage Jobs ({jobs.length})
+                            </button>
+                            <button
+                                onClick={() => setActiveTab('post')}
+                                className={`flex-1 py-2 px-4 rounded-md transition duration-200 ${
+                                    activeTab === 'post' ? 'bg-blue-600 text-white' : 'text-gray-700 hover:bg-gray-100'
+                                }`}
+                            >
+                                <i className="fas fa-plus mr-2"></i>Post New Job
+                            </button>
+                        </div>
+
+                        {activeTab === 'jobs' && (
+                            <div className="space-y-6">
+                                <div className="bg-white rounded-lg shadow-md p-6">
+                                    <h2 className="text-xl font-semibold mb-4">Posted Jobs Overview</h2>
+                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                                        <div className="bg-blue-50 p-4 rounded-lg">
+                                            <div className="flex items-center">
+                                                <i className="fas fa-briefcase text-2xl text-blue-600 mr-3"></i>
+                                                <div>
+                                                    <p className="text-2xl font-bold text-blue-600">{jobs.length}</p>
+                                                    <p className="text-blue-800">Total Jobs</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div className="bg-green-50 p-4 rounded-lg">
+                                            <div className="flex items-center">
+                                                <i className="fas fa-user-graduate text-2xl text-green-600 mr-3"></i>
+                                                <div>
+                                                    <p className="text-2xl font-bold text-green-600">
+                                                        {jobs.reduce((sum, job) => sum + getApplicationsCount(job.id), 0)}
+                                                    </p>
+                                                    <p className="text-green-800">Total Applications</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div className="bg-purple-50 p-4 rounded-lg">
+                                            <div className="flex items-center">
+                                                <i className="fas fa-building text-2xl text-purple-600 mr-3"></i>
+                                                <div>
+                                                    <p className="text-2xl font-bold text-purple-600">
+                                                        {new Set(jobs.map(job => job.company)).size}
+                                                    </p>
+                                                    <p className="text-purple-800">Companies</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="grid gap-6">
+                                    {jobs.map(job => (
+                                        <div key={job.id} className="bg-white rounded-lg shadow-md p-6">
+                                            <div className="flex justify-between items-start mb-4">
+                                                <div>
+                                                    <h3 className="text-xl font-semibold text-gray-900">{job.title}</h3>
+                                                    <p className="text-lg text-blue-600 font-medium">{job.company}</p>
+                                                </div>
+                                                <div className="text-right">
+                                                    <span className="bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm font-medium">
+                                                        {getApplicationsCount(job.id)} Applications
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm text-gray-600">
+                                                <div><i className="fas fa-map-marker-alt mr-2"></i>{job.location}</div>
+                                                <div><i className="fas fa-dollar-sign mr-2"></i>{job.salary}</div>
+                                                <div><i className="fas fa-calendar mr-2"></i>Posted: {job.datePosted}</div>
+                                            </div>
+                                            <div className="mt-4">
+                                                <div className="flex flex-wrap gap-2">
+                                                    {job.skills.map((skill, index) => (
+                                                        <span key={index} className="bg-gray-100 text-gray-800 px-2 py-1 rounded text-sm">
+                                                            {skill}
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {activeTab === 'post' && (
+                            <JobForm onJobAdded={handleJobAdded} />
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        // Student Dashboard Component
+        const StudentDashboard = ({ user, onLogout }) => {
+            const [activeTab, setActiveTab] = useState('jobs');
+            const [jobs, setJobs] = useState([]);
+            const [filters, setFilters] = useState({ search: '', skill: '', location: '' });
+            const [applications, setApplications] = useState([]);
+
+            useEffect(() => {
+                loadJobs();
+                loadApplications();
+            }, []);
+
+            const loadJobs = () => {
+                const data = getPortalData();
+                setJobs(data.jobs);
+            };
+
+            const loadApplications = () => {
+                const data = getPortalData();
+                const userApplications = data.applications.filter(app => app.studentId === user.id);
+                setApplications(userApplications);
+            };
+
+            const handleApply = (jobId) => {
+                const data = getPortalData();
+                const hasResume = data.resumes[user.id];
+                
+                if (!hasResume) {
+                    alert('Please upload your resume first before applying!');
+                    setActiveTab('resume');
+                    return;
+                }
+
+                const application = {
+                    id: Date.now(),
+                    jobId,
+                    studentId: user.id,
+                    studentName: user.name,
+                    appliedDate: new Date().toISOString().split('T')[0],
+                    status: 'Applied'
+                };
+                
+                data.applications.push(application);
+                savePortalData(data);
+                loadApplications();
+                alert('Application submitted successfully!');
+            };
+
+            const filteredJobs = jobs.filter(job => {
+                const matchesSearch = !filters.search || 
+                    job.title.toLowerCase().includes(filters.search.toLowerCase()) ||
+                    job.company.toLowerCase().includes(filters.search.toLowerCase());
+                
+                const matchesSkill = !filters.skill || job.skills.includes(filters.skill);
+                const matchesLocation = !filters.location || job.location === filters.location;
+                
+                return matchesSearch && matchesSkill && matchesLocation;
+            });
+
+            const getJobById = (jobId) => {
+                return jobs.find(job => job.id === jobId);
+            };
+
+            return (
+                <div className="min-h-screen bg-gray-50">
+                    <header className="bg-white shadow-sm border-b">
+                        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                            <div className="flex justify-between items-center py-4">
+                                <div className="flex items-center">
+                                    <i className="fas fa-user-graduate text-2xl text-blue-600 mr-3"></i>
+                                    <h1 className="text-2xl font-bold text-gray-900">Student Dashboard</h1>
+                                </div>
+                                <div className="flex items-center space-x-4">
+                                    <span className="text-gray-700">Welcome, {user.name}</span>
+                                    <button
+                                        onClick={onLogout}
+                                        className="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 transition duration-200"
+                                    >
+                                        <i className="fas fa-sign-out-alt mr-2"></i>Logout
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </header>
+
+                    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+                        <div className="flex space-x-1 mb-8 bg-white rounded-lg p-1 shadow-sm">
+                            <button
+                                onClick={() => setActiveTab('jobs')}
+                                className={`flex-1 py-2 px-4 rounded-md transition duration-200 ${
+                                    activeTab === 'jobs' ? 'bg-blue-600 text-white' : 'text-gray-700 hover:bg-gray-100'
+                                }`}
+                            >
+                                <i className="fas fa-search mr-2"></i>Browse Jobs ({filteredJobs.length})
+                            </button>
+                            <button
+                                onClick={() => setActiveTab('applications')}
+                                className={`flex-1 py-2 px-4 rounded-md transition duration-200 ${
+                                    activeTab === 'applications' ? 'bg-blue-600 text-white' : 'text-gray-700 hover:bg-gray-100'
+                                }`}
+                            >
+                                <i className="fas fa-paper-plane mr-2"></i>My Applications ({applications.length})
+                            </button>
+                            <button
+                                onClick={() => setActiveTab('resume')}
+                                className={`flex-1 py-2 px-4 rounded-md transition duration-200 ${
+                                    activeTab === 'resume' ? 'bg-blue-600 text-white' : 'text-gray-700 hover:bg-gray-100'
+                                }`}
+                            >
+                                <i className="fas fa-file-upload mr-2"></i>Resume Management
+                            </button>
+                        </div>
+
+                        {activeTab === 'jobs' && (
+                            <div className="space-y-6">
+                                <JobFilter onFilterChange={setFilters} filters={filters} />
+                                
+                                <div className="bg-white rounded-lg shadow-md p-6">
+                                    <h2 className="text-xl font-semibold mb-4">Available Positions</h2>
+                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                                        <div className="bg-blue-50 p-4 rounded-lg">
+                                            <div className="flex items-center">
+                                                <i className="fas fa-briefcase text-2xl text-blue-600 mr-3"></i>
+                                                <div>
+                                                    <p className="text-2xl font-bold text-blue-600">{filteredJobs.length}</p>
+                                                    <p className="text-blue-800">Available Jobs</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div className="bg-green-50 p-4 rounded-lg">
+                                            <div className="flex items-center">
+                                                <i className="fas fa-check-circle text-2xl text-green-600 mr-3"></i>
+                                                <div>
+                                                    <p className="text-2xl font-bold text-green-600">{applications.length}</p>
+                                                    <p className="text-green-800">Your Applications</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div className="bg-purple-50 p-4 rounded-lg">
+                                            <div className="flex items-center">
+                                                <i className="fas fa-star text-2xl text-purple-600 mr-3"></i>
+                                                <div>
+                                                    <p className="text-2xl font-bold text-purple-600">{user.skills.length}</p>
+                                                    <p className="text-purple-800">Your Skills</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="grid gap-6">
+                                    {filteredJobs.map(job => (
+                                        <JobCard 
+                                            key={job.id} 
+                                            job={job} 
+                                            isStudent={true} 
+                                            onApply={handleApply}
+                                        />
+                                    ))}
+                                </div>
+
+                                {filteredJobs.length === 0 && (
+                                    <div className="text-center py-12">
+                                        <i className="fas fa-search text-4xl text-gray-400 mb-4"></i>
+                                        <h3 className="text-xl font-semibold text-gray-600 mb-2">No jobs found</h3>
+                                        <p className="text-gray-500">Try adjusting your filters to see more results.</p>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        {activeTab === 'applications' && (
+                            <div className="space-y-6">
+                                <div className="bg-white rounded-lg shadow-md p-6">
+                                    <h2 className="text-xl font-semibold mb-4">My Job Applications</h2>
+                                    
+                                    {applications.length === 0 ? (
+                                        <div className="text-center py-12">
+                                            <i className="fas fa-paper-plane text-4xl text-gray-400 mb-4"></i>
+                                            <h3 className="text-xl font-semibold text-gray-600 mb-2">No applications yet</h3>
+                                            <p className="text-gray-500">Start applying to jobs to see your applications here.</p>
+                                            <button
+                                                onClick={() => setActiveTab('jobs')}
+                                                className="mt-4 bg-blue-600 text-white px-6 py-2 rounded-md hover:bg-blue-700 transition duration-200"
+                                            >
+                                                Browse Jobs
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <div className="space-y-4">
+                                            {applications.map(application => {
+                                                const job = getJobById(application.jobId);
+                                                return job ? (
+                                                    <div key={application.id} className="border border-gray-200 rounded-lg p-4 hover:bg-gray-50">
+                                                        <div className="flex justify-between items-start mb-3">
+                                                            <div>
+                                                                <h3 className="text-lg font-semibold text-gray-900">{job.title}</h3>
+                                                                <p className="text-blue-600 font-medium">{job.company}</p>
+                                                            </div>
+                                                            <span className="bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm font-medium">
+                                                                {application.status}
+                                                            </span>
+                                                        </div>
+                                                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm text-gray-600">
+                                                            <div><i className="fas fa-map-marker-alt mr-2"></i>{job.location}</div>
+                                                            <div><i className="fas fa-dollar-sign mr-2"></i>{job.salary}</div>
+                                                            <div><i className="fas fa-calendar mr-2"></i>Applied: {application.appliedDate}</div>
+                                                        </div>
+                                                    </div>
+                                                ) : null;
+                                            })}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
+                        {activeTab === 'resume' && (
+                            <ResumeUpload userId={user.id} />
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        // Main App Component
+        const App = () => {
+            const { user, login, logout } = useAuth();
+
+            useEffect(() => {
+                initializeData();
+            }, []);
+
+            if (!user) {
+                return <Login onLogin={login} />;
+            }
+
+            return user.role === 'admin' 
+                ? <AdminDashboard user={user} onLogout={logout} />
+                : <StudentDashboard user={user} onLogout={logout} />;
+        };
+
+        // Render the app
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
